@@ -260,6 +260,11 @@
   ul.list.compact { gap:11px; margin-top:22px; }
   .fine { margin:18px 0 0; font-size:13px; color:var(--text-3); line-height:1.5; }
   .ttable td b { color:#fff; }
+  /* Dense slides overflowed on 16:9 laptops and projectors: top padding follows height, and short screens scale the content. */
+  .slide { padding-top:clamp(40px,min(7vw,7vh),110px); }
+  @media (min-width:761px) and (max-height:790px) { .slide .inner { zoom:.93; } }
+  @media (min-width:761px) and (max-height:740px) { .slide .inner { zoom:.89; } }
+  @media (min-width:761px) and (max-height:680px) { .slide .inner { zoom:.82; } }
   @media (max-width:760px) { .stats, .tri, .cols { grid-template-columns:1fr; } }
   @media (max-width:760px) {
     .dd, .steps { grid-template-columns:1fr; }
