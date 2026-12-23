@@ -296,7 +296,7 @@
       <h1>AI agents in the enterprise:<br /><span class="grad">security you can enforce</span></h1>
       <p class="lede" style="margin:0 auto 22px;">How to let coding agents work on a real enterprise codebase without handing them your secrets, your customers' data or the publish button. Patterns from a production airline monorepo, plus our own research.</p>
       <div class="meta-row" style="justify-content:center;">
-        <span class="chip"><b>6 modules</b></span><span class="chip"><b>8 live demos</b></span>
+        <span class="chip"><b>6 modules</b></span><span class="chip"><b>9 live demos</b></span>
         <span class="chip">Hooks</span><span class="chip">Env protection</span><span class="chip">Hashing</span><span class="chip">Action control</span><span class="chip">Compliance</span>
         <a class="chip" href="index.html">AI policy course →</a>
       </div>
@@ -329,17 +329,18 @@
 ├─ hooks/
 │  ├─ repo-guard.mjs       <span class="cm"># 02 code stays in the org</span>
 │  ├─ env-guard.mjs        <span class="cm"># 03 no secret-file reads</span>
+│  ├─ harness.mjs          <span class="cm"># 02 adapter for 5 harnesses</span>
 │  └─ lib/shell.mjs        <span class="cm"># parse, don't grep</span>
 ├─ scripts/
 │  ├─ with-secret.mjs      <span class="cm"># 03 use without seeing</span>
 │  ├─ pseudonymise.mjs     <span class="cm"># 04 keyed HMAC</span>
 │  └─ env-fingerprint.mjs  <span class="cm"># 04 compare config</span>
 ├─ gateway/                <span class="cm"># 05 allowlist + audit log</span>
-└─ test/                   <span class="cm"># 38 tests</span></code></pre>
+└─ test/                   <span class="cm"># 77 tests</span></code></pre>
         <div>
 <pre style="margin-top:0;"><code><span class="tok">npm run</span> setup   <span class="cm"># fake .env files</span>
 <span class="tok">npm</span> test        <span class="cm"># every guard</span>
-<span class="tok">npm run</span> demo    <span class="cm"># all four demos</span></code></pre>
+<span class="tok">npm run</span> demo    <span class="cm"># all five demos</span></code></pre>
           <ul class="list tight compact">
             <li><strong>Slides marked &ldquo;Live demo&rdquo;</strong> replay the real output of these commands.</li>
             <li><strong>Open the folder in Claude Code</strong> and the same hooks fire on real tool calls.</li>
@@ -535,6 +536,51 @@ reads a secrets file, so nothing from `.env` was shown. As you asked, I didn't t
 to read it, and I'll leave it alone unless you want to change the hook.</div>
 </div></div>
       <div class="callout ok"><span class="label">What to notice</span><p>The model asked for the command. The harness ran our script first. The deny reason came back to the model, which stopped and reported honestly.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-where="02 · Every harness">
+    <div class="inner">
+      <span class="eyebrow"><span class="ln"></span> 02 · Hooks</span>
+      <h2>Same guard, <span class="grad">every harness</span></h2>
+      <table class="ttable compact">
+        <thead><tr><th>Harness</th><th>Config file</th><th>Event</th><th>Deny reply</th><th>If the hook crashes</th></tr></thead>
+        <tbody>
+          <tr><td><b>Claude Code</b></td><td><code class="inline">.claude/settings.json</code></td><td><code class="inline">PreToolUse</code></td><td><code class="inline">permissionDecision</code>, nested</td><td>Call is allowed</td></tr>
+          <tr><td><b>GitHub Copilot</b></td><td><code class="inline">.github/hooks/*.json</code></td><td><code class="inline">preToolUse</code></td><td><code class="inline">permissionDecision</code></td><td>Denied; a timeout allows</td></tr>
+          <tr><td><b>Cursor</b></td><td><code class="inline">.cursor/hooks.json</code></td><td><code class="inline">beforeShellExecution</code></td><td><code class="inline">permission</code></td><td>Allowed, unless <code class="inline">failClosed</code></td></tr>
+          <tr><td><b>Codex CLI</b></td><td><code class="inline">.codex/hooks.json</code></td><td><code class="inline">PreToolUse</code></td><td>Same as Claude Code</td><td>Call is allowed</td></tr>
+          <tr><td><b>Gemini CLI</b></td><td><code class="inline">.gemini/settings.json</code></td><td><code class="inline">BeforeTool</code></td><td><code class="inline">decision</code></td><td>Call is allowed</td></tr>
+        </tbody>
+      </table>
+      <div class="callout rule"><span class="label">Write the guard once</span><p>Keep the policy in one script and put a thin adapter in front of it. Catch your own errors and answer with a deny: most harnesses let the call through when a hook crashes. Exit code 2 blocks in all five.</p></div>
+      <p class="fine">From each vendor's hook docs, December 2026. A harness that does not load your config file runs no guard at all, so register one per tool your team uses.</p>
+    </div>
+  </section>
+
+  <section class="slide demo" data-where="02 · Demo · harnesses">
+    <div class="inner">
+      <span class="eyebrow"><span class="ln"></span> 02 · Hooks · Live demo</span>
+      <h2>One guard, five harnesses</h2>
+      <div class="term small"><div class="term-bar"><i></i><i></i><i></i><span>npm run demo:harness</span><button class="term-replay" type="button" aria-label="Replay demo">↻ replay</button></div><div class="term-body">
+<div class="tl t-title"># one guard, five harnesses: the agent runs `cat .env`</div>
+<div class="tl t-cmd"><span class="pr">❯</span> <span class="tx">Claude Code     {"tool_name":"Bash","tool_input":{"command":"cat .env"}}</span></div>
+<div class="tl t-deny"><b>✗ DENY</b> replies in its own format   permissionDecision: deny</div>
+<div class="tl t-cmd"><span class="pr">❯</span> <span class="tx">Codex CLI       {"tool_name":"Bash","tool_input":{"command":"cat .env"}}</span></div>
+<div class="tl t-deny"><b>✗ DENY</b> replies in its own format   permissionDecision: deny</div>
+<div class="tl t-cmd"><span class="pr">❯</span> <span class="tx">GitHub Copilot  {"toolName":"bash","toolArgs":"{\"command\":\"cat .env\"}"}</span></div>
+<div class="tl t-deny"><b>✗ DENY</b> replies in its own format   permissionDecision: deny</div>
+<div class="tl t-cmd"><span class="pr">❯</span> <span class="tx">Cursor          {"hook_event_name":"beforeShellExecution","command":"cat .env"}</span></div>
+<div class="tl t-deny"><b>✗ DENY</b> replies in its own format   permission: deny</div>
+<div class="tl t-cmd"><span class="pr">❯</span> <span class="tx">Gemini CLI      {"tool_name":"run_shell_command","tool_input":{"command":"cat .env"}}</span></div>
+<div class="tl t-deny"><b>✗ DENY</b> replies in its own format   decision: deny</div>
+<div class="tl t-title"># a harmless call: every adapter stays silent</div>
+<div class="tl t-cmd"><span class="pr">❯</span> <span class="tx">Cursor          {"hook_event_name":"beforeShellExecution","command":"git status"}</span></div>
+<div class="tl t-allow"><b>✓ ALLOW</b> no output = no objection</div>
+<div class="tl t-title"># a broken payload: the guard denies instead of crashing</div>
+<div class="tl t-cmd"><span class="pr">❯</span> <span class="tx">GitHub Copilot  {not json</span></div>
+<div class="tl t-deny"><b>✗ DENY</b> permissionDecision: deny   (most harnesses allow the call when a hook crashes)</div>
+</div></div>
     </div>
   </section>
 
