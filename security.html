@@ -311,7 +311,7 @@
       <div class="agenda" style="gap:9px;">
         <div class="agenda-row" style="padding-top:9px;"><span class="n">01</span><div><b style="font-size:19px;">Why enterprise is different</b><span class="d">Threat model: the agent works with your identity</span></div></div>
         <div class="agenda-row" style="padding-top:9px;"><span class="n">02</span><div><b style="font-size:19px;">Hooks</b><span class="d">Deterministic code around a probabilistic model</span></div></div>
-        <div class="agenda-row" style="padding-top:9px;"><span class="n">03</span><div><b style="font-size:19px;">Env protection</b><span class="d">Secrets the agent can use but never see</span></div></div>
+        <div class="agenda-row" style="padding-top:9px;"><span class="n">03</span><div><b style="font-size:19px;">Env protection</b><span class="d">Secrets the agent can use but never see, from .env to Kubernetes</span></div></div>
         <div class="agenda-row" style="padding-top:9px;"><span class="n">04</span><div><b style="font-size:19px;">Hashing</b><span class="d">Pseudonymise personal data before it reaches the model</span></div></div>
         <div class="agenda-row" style="padding-top:9px;"><span class="n">05</span><div><b style="font-size:19px;">Controlling AI actions</b><span class="d">Allowlists, MCP proxies, human approval</span></div></div>
         <div class="agenda-row" style="padding-top:9px;"><span class="n">06</span><div><b style="font-size:19px;">Compliance</b><span class="d">Turning controls into evidence</span></div></div>
@@ -595,7 +595,7 @@ to read it, and I'll leave it alone unless you want to change the hook.</div>
     <div class="inner">
       <div class="mod-num">03</div>
       <div class="mod-title">Env protection</div>
-      <div class="mod-lessons" style="justify-content:center;"><span>Secrets off disk</span><span>Deny + sandbox</span><span>Use without seeing</span><span>Catch leaks</span></div>
+      <div class="mod-lessons" style="justify-content:center;"><span>Secrets off disk</span><span>Deny + sandbox</span><span>Use without seeing</span><span>DevOps configs</span><span>Catch leaks</span></div>
     </div>
   </section>
 
@@ -691,6 +691,151 @@ PAYMENT_API_KEY       fp#7ac7156898  fp#8f6af6b4fc  differs
 SENTRY_DSN            fp#783942e0d4  fp#783942e0d4  same</div>
 </div></div>
       <div class="callout ok"><span class="label">What to notice</span><p>The child process got the real key and printed it. The wrapper scrubbed it before the agent saw the output. The fingerprint table answers &ldquo;is staging misconfigured?&rdquo; with zero values.</p></div>
+    </div>
+  </section>
+
+
+  <!-- ---------- 03 · Secrets in DevOps configs ---------- -->
+  <section class="slide" data-where="03 · DevOps · Where secrets live">
+    <div class="inner">
+      <span class="eyebrow"><span class="ln"></span> 03 · Env protection · DevOps guide</span>
+      <h2>API keys in DevOps configs: where they <span class="grad">belong</span></h2>
+      <table class="ttable compact dense">
+        <thead><tr><th>Place</th><th>How it leaks</th><th>Do this instead</th></tr></thead>
+        <tbody>
+          <tr><td><b>Git repo</b></td><td>Plain <code class="inline">.env</code> or Secret YAML committed</td><td>Commit names only (<code class="inline">.env.example</code>), or encrypted values</td></tr>
+          <tr><td><b>CI/CD</b></td><td>Long-lived cloud keys as repo secrets</td><td>OIDC: short-lived token per run; the rest in environment secrets with reviewers</td></tr>
+          <tr><td><b>Docker image</b></td><td><code class="inline">ARG</code> / <code class="inline">ENV</code> values persist in the image</td><td>Build secret mounts; inject runtime secrets at start</td></tr>
+          <tr><td><b>Terraform</b></td><td><code class="inline">sensitive</code> hides output, but the value is still in state</td><td>Ephemeral variables + write-only arguments (1.11+); encrypted, restricted state</td></tr>
+          <tr><td><b>Kubernetes</b></td><td>A Secret is base64, and unencrypted in etcd by default</td><td>Encryption at rest, tight RBAC on Secrets and on creating Pods</td></tr>
+          <tr><td><b>GitOps</b></td><td>Cluster state lives in Git, so secrets end up there too</td><td>Sealed Secrets or SOPS (encrypted in Git), or External Secrets (only a reference in Git)</td></tr>
+        </tbody>
+      </table>
+      <div class="callout rule"><span class="label">Rule</span><p>Git holds the <em>name</em> of a secret, or its <em>ciphertext</em>. Never the value.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" data-where="03 · DevOps · Sealed Secrets">
+    <div class="inner">
+      <span class="eyebrow"><span class="ln"></span> 03 · Env protection · DevOps guide</span>
+      <h2>Sealed Secrets: safe to commit, <span class="grad">only the cluster</span> can open</h2>
+      <div class="steps">
+        <div class="rstep"><span class="n">1</span><div><b>Seal with the public certificate</b><p><code class="inline">kubeseal</code> encrypts on your machine. With a saved certificate you don't need cluster access.</p></div></div>
+        <div class="rstep"><span class="n">2</span><div><b>Commit only <code class="inline">*.sealed.yaml</code></b><p>Reference it in <code class="inline">kustomization.yaml</code> and open a PR like any other change.</p></div></div>
+        <div class="rstep"><span class="n">3</span><div><b>GitOps applies it</b><p>Flux or Argo CD syncs the SealedSecret after merge.</p></div></div>
+        <div class="rstep"><span class="n">4</span><div><b>The controller decrypts in the cluster</b><p>It holds the private key and creates a normal Secret for the app.</p></div></div>
+      </div>
+      <ul class="list tight compact">
+        <li><strong>One cluster, one seal</strong>: test and prod have different keys. Seal each separately.</li>
+        <li><strong>Name and namespace are part of the encryption</strong> by default. Change either and decryption fails.</li>
+        <li><strong>Sealing keys renew every 30 days; your API keys don't.</strong> You still have to rotate the real values.</li>
+        <li><strong>Back up the private keys</strong>, outside Git. Lose them with the cluster and nothing can be unsealed.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="slide" data-where="03 · DevOps · Seal a key">
+    <div class="inner">
+      <span class="eyebrow"><span class="ln"></span> 03 · Env protection · DevOps guide</span>
+      <h2>Seal an API key without leaving a copy</h2>
+<pre><code><span class="cm"># once per cluster: save the public certificate (safe to share)
+# controller not in kube-system? add --controller-namespace</span>
+kubeseal --context my-test --fetch-cert &gt; certs/test.pem
+
+<span class="cm"># hidden prompt: no plain file, no shell history, no process arguments</span>
+read -rs API_KEY
+printf %s <span class="str">"$API_KEY"</span> |
+  kubectl create secret generic shop-api -n shop --dry-run=client \
+    --from-file=API_KEY=/dev/stdin -o yaml |
+  kubeseal --cert certs/test.pem --format yaml &gt; secrets/shop-api.sealed.yaml
+unset API_KEY
+
+<span class="cm"># check that the cluster can open it, without printing the value</span>
+kubeseal --context my-test --validate &lt; secrets/shop-api.sealed.yaml</code></pre>
+      <div class="dd" style="margin-top:18px;">
+        <div class="dd-col dd-no" style="padding:16px 20px;"><h4>Avoid</h4><ul><li><code class="inline">--from-literal=KEY=value</code>: stays in shell history</li><li>A plain <code class="inline">my-secret.yaml</code> next to the sealed one</li></ul></div>
+        <div class="dd-col dd-do" style="padding:16px 20px;"><h4>Update one key</h4><ul><li>Same pipe, ending in <code class="inline">--merge-into file.sealed.yaml</code></li><li>Add <code class="inline">*.secret.yaml</code> to <code class="inline">.gitignore</code>, just in case</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-where="03 · DevOps · CI, Docker, Terraform">
+    <div class="inner">
+      <span class="eyebrow"><span class="ln"></span> 03 · Env protection · DevOps guide</span>
+      <h2>CI, Docker, Terraform: copy these</h2>
+      <div class="cols">
+<pre style="margin-top:0;"><code><span class="cm"># GitHub Actions: no stored cloud key</span>
+jobs:
+  deploy:
+    environment: production  <span class="cm"># reviewers</span>
+    permissions:
+      id-token: write        <span class="cm"># OIDC</span>
+      contents: read
+    steps:
+      <span class="cm"># pin to a full commit SHA</span>
+      - uses: aws-actions/configure-aws-credentials@<span class="str">…</span>
+        with:
+          role-to-assume: <span class="str">&lt;deploy-role-arn&gt;</span>
+          aws-region: eu-north-1</code></pre>
+        <div>
+<pre style="margin-top:0;"><code><span class="cm"># Dockerfile: exists for one RUN only</span>
+RUN --mount=type=secret,id=npm,env=NPM_TOKEN \
+    npm ci
+<span class="cm"># docker build --secret id=npm,env=NPM_TOKEN .</span></code></pre>
+<pre style="margin-top:14px;"><code><span class="cm"># Terraform 1.11+: never in state</span>
+variable <span class="str">"db_password"</span> {
+  type      = string
+  ephemeral = true
+}
+<span class="cm"># in aws_db_instance:</span>
+password_wo         = var.db_password
+password_wo_version = 1  <span class="cm"># bump to rotate</span></code></pre>
+        </div>
+      </div>
+      <ul class="list tight compact">
+        <li><strong>Limit the cloud role's trust</strong> to one repo and one environment, or other workflows can ask for the same token.</li>
+        <li><strong>One value per CI secret.</strong> Log masking needs an exact match, so a JSON blob can slip through.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="slide" data-where="03 · DevOps · Agents and clusters">
+    <div class="inner">
+      <span class="eyebrow"><span class="ln"></span> 03 · Env protection · DevOps guide</span>
+      <h2>What an agent may do with <span class="grad">infra secrets</span></h2>
+      <div class="dd">
+        <div class="dd-col dd-do"><h4>Let the agent</h4><ul>
+          <li>Write the manifest, workflow or <code class="inline">.env.example</code>, with names only</li>
+          <li>Run <code class="inline">kubeseal --validate</code> on sealed files</li>
+          <li>Read <code class="inline">kubectl describe sealedsecret</code> events to debug a sync</li>
+          <li>Open the PR that carries the sealed file</li>
+        </ul></div>
+        <div class="dd-col dd-no"><h4>Block for the agent</h4><ul>
+          <li><code class="inline">kubectl get secret -o yaml | json | jsonpath</code></li>
+          <li><code class="inline">kubectl exec … env</code>, <code class="inline">docker inspect</code></li>
+          <li><code class="inline">terraform output -raw</code>, <code class="inline">terraform state pull</code></li>
+          <li><code class="inline">helm get values</code>, and any prod context</li>
+        </ul></div>
+      </div>
+      <div class="callout danger"><span class="label">base64 is not protection</span><p>One <code class="inline">kubectl get secret -o yaml</code> puts the live key in the model's context. A person types the value; the agent does the rest.</p></div>
+      <p class="fine">The real control is RBAC: give the agent a kubeconfig that cannot read Secrets, exec into Pods or create them. A hook is the second layer. The demo repo's env-guard covers env files, not these commands yet.</p>
+    </div>
+  </section>
+
+  <section class="slide" data-where="03 · DevOps · A key leaked">
+    <div class="inner">
+      <span class="eyebrow"><span class="ln"></span> 03 · Env protection · DevOps guide</span>
+      <h2>A key got committed. <span class="grad">Rotate first.</span></h2>
+      <div class="steps">
+        <div class="rstep"><span class="n">1</span><div><b>Revoke or rotate, now</b><p>Treat it as compromised, even if the repo is private or the push was a minute ago.</p></div></div>
+        <div class="rstep"><span class="n">2</span><div><b>Ship the new value</b><p>Seal it or store it in the vault, deploy, and confirm the app picked it up.</p></div></div>
+        <div class="rstep"><span class="n">3</span><div><b>Check for use</b><p>Provider access logs, from the time of the commit until the old key stopped working.</p></div></div>
+        <div class="rstep"><span class="n">4</span><div><b>Remove it from the current files</b><p>Rewriting history is rarely needed once the key is dead: clones and forks keep the old commits.</p></div></div>
+        <div class="rstep"><span class="n">5</span><div><b>Close the gap</b><p>Secret scanning in pre-commit and CI, plus push protection on the Git host.</p></div></div>
+        <div class="rstep"><span class="n">6</span><div><b>Same drill for AI chats</b><p>A key pasted into a prompt or printed in tool output has left your control. Rotate it.</p></div></div>
+      </div>
+<pre style="margin-top:18px;"><code>gitleaks git --staged --redact   <span class="cm"># before each commit</span>
+gitleaks git --redact            <span class="cm"># full history, in CI</span></code></pre>
     </div>
   </section>
 
@@ -1030,6 +1175,7 @@ SENTRY_DSN            fp#783942e0d4  fp#783942e0d4  same</div>
       <ul class="list tight">
         <li><a href="https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026" target="_blank" rel="noopener">OWASP Top 10 for Agentic Applications 2026</a></li>
         <li><a href="https://code.claude.com/docs/en/hooks" target="_blank" rel="noopener">Claude Code: hooks</a> · <a href="https://code.claude.com/docs/en/managed-settings.md" target="_blank" rel="noopener">managed settings</a> · <a href="https://code.claude.com/docs/en/sandboxing" target="_blank" rel="noopener">sandboxing</a> · <a href="https://code.claude.com/docs/en/permissions" target="_blank" rel="noopener">permissions</a></li>
+        <li>DevOps secrets: <a href="https://github.com/bitnami-labs/sealed-secrets" target="_blank" rel="noopener">Sealed Secrets</a> · <a href="https://docs.github.com/en/actions/reference/security/secure-use" target="_blank" rel="noopener">GitHub Actions secure use</a> · <a href="https://docs.docker.com/build/building/secrets/" target="_blank" rel="noopener">Docker build secrets</a> · <a href="https://developer.hashicorp.com/terraform/language/manage-sensitive-data" target="_blank" rel="noopener">Terraform sensitive data</a> · <a href="https://kubernetes.io/docs/concepts/configuration/secret/" target="_blank" rel="noopener">Kubernetes Secrets</a> · <a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository" target="_blank" rel="noopener">GitHub: leaked secrets</a></li>
         <li><a href="https://preloop.ai/" target="_blank" rel="noopener">Preloop</a>: open-source control plane for AI agents</li>
         <li><a href="https://blog.gitguardian.com/agentic-ai-security-blast-radius/" target="_blank" rel="noopener">GitGuardian: agentic AI security blast radius</a></li>
         <li><a href="https://labs.cloudsecurityalliance.org/research/ai-coding-agent-attack-surface-mcp-repository-poisoning-v1-0/" target="_blank" rel="noopener">Cloud Security Alliance: AI coding agent attack surface</a></li>
