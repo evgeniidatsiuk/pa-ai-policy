@@ -256,6 +256,7 @@
   .cols { display:grid; grid-template-columns:1fr 1fr; gap:22px; margin-top:24px; align-items:start; }
   .levels.compact { gap:8px; } .levels.compact .level { padding:11px 18px; }
   .ttable.compact th, .ttable.compact td { padding:10px 14px; }
+  .ttable.dense { margin-top:18px; } .ttable.dense th, .ttable.dense td { padding:7px 12px; font-size:14px; }
   .checklist.compact { gap:8px; margin-top:20px; } .checklist.compact li { padding:10px 16px; }
   ul.list.compact { gap:11px; margin-top:22px; }
   .fine { margin:18px 0 0; font-size:13px; color:var(--text-3); line-height:1.5; }
@@ -394,19 +395,23 @@
   <section class="slide" data-where="01 · OWASP Agentic Top 10">
     <div class="inner">
       <span class="eyebrow"><span class="ln"></span> 01 · Threat model</span>
-      <h2>OWASP Top 10 for Agentic Applications <span class="grad">2026</span></h2>
-      <table class="ttable">
+      <h2>OWASP Agentic Top 10 <span class="grad">2026</span></h2>
+      <table class="ttable compact dense">
         <thead><tr><th>Risk</th><th>In a coding-agent context</th><th>Main control</th></tr></thead>
         <tbody>
           <tr><td><b>ASI01</b> Agent goal hijack</td><td>A log line or issue comment redirects the task</td><td>Treat content as data, approvals</td></tr>
-          <tr><td><b>ASI02</b> Tool misuse</td><td>A legitimate tool used destructively or to exfiltrate</td><td>Hooks, least-agency allowlists</td></tr>
+          <tr><td><b>ASI02</b> Tool misuse &amp; exploitation</td><td>A legitimate tool used destructively or to exfiltrate</td><td>Hooks, least-agency allowlists</td></tr>
           <tr><td><b>ASI03</b> Identity &amp; privilege abuse</td><td>The agent acts with the developer's full token</td><td>Scoped tokens that <em>can't</em> publish</td></tr>
           <tr><td><b>ASI04</b> Agentic supply chain</td><td>A new MCP server or skill arrives with its own tools</td><td>Pinned, reviewed, filtered servers</td></tr>
           <tr><td><b>ASI05</b> Unexpected code execution</td><td><code class="inline">bash -c</code>, <code class="inline">eval</code>, install scripts</td><td>Sandbox, command parsing in hooks</td></tr>
+          <tr><td><b>ASI06</b> Memory &amp; context poisoning</td><td>A bad note in a memory or rules file steers later sessions</td><td>Review memory and rules files like code</td></tr>
+          <tr><td><b>ASI07</b> Insecure inter-agent communication</td><td>A subagent's report is taken as the user's approval</td><td>Agent messages are data, never consent</td></tr>
+          <tr><td><b>ASI08</b> Cascading failures</td><td>One wrong result feeds the next agent, then a deploy</td><td>Checkpoints, CI gates, small blast radius</td></tr>
           <tr><td><b>ASI09</b> Human-agent trust exploitation</td><td>Approval fatigue: clicking &ldquo;yes&rdquo; forty times a day</td><td>Risk tiers, exact-effect prompts</td></tr>
+          <tr><td><b>ASI10</b> Rogue agents</td><td>An agent works around a block or goes beyond its task</td><td>Audit log, sandbox, a way to stop it</td></tr>
         </tbody>
       </table>
-      <p class="fine">Also in the list: ASI06 memory &amp; context poisoning, ASI07 insecure inter-agent communication, ASI08 cascading failures, ASI10 rogue agents.</p>
+      <p class="fine">Risk names: OWASP Top 10 for Agentic Applications 2026. Examples and controls are ours.</p>
     </div>
   </section>
 
