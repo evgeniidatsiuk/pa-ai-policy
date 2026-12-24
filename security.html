@@ -297,7 +297,7 @@
       <h1>AI agents in the enterprise:<br /><span class="grad">security you can enforce</span></h1>
       <p class="lede" style="margin:0 auto 22px;">How to let coding agents work on a real enterprise codebase without handing them your secrets, your customers' data or the publish button. Patterns from a production airline monorepo, plus our own research.</p>
       <div class="meta-row" style="justify-content:center;">
-        <span class="chip"><b>6 modules</b></span><span class="chip"><b>9 live demos</b></span>
+        <span class="chip"><b>6 modules</b></span><span class="chip"><b>10 live demos</b></span>
         <span class="chip">Hooks</span><span class="chip">Env protection</span><span class="chip">Hashing</span><span class="chip">Action control</span><span class="chip">Compliance</span>
         <a class="chip" href="index.html">AI policy course →</a>
       </div>
@@ -337,11 +337,11 @@
 │  ├─ pseudonymise.mjs     <span class="cm"># 04 keyed HMAC</span>
 │  └─ env-fingerprint.mjs  <span class="cm"># 04 compare config</span>
 ├─ gateway/                <span class="cm"># 05 allowlist + audit log</span>
-└─ test/                   <span class="cm"># 77 tests</span></code></pre>
+└─ test/                   <span class="cm"># 129 tests</span></code></pre>
         <div>
 <pre style="margin-top:0;"><code><span class="tok">npm run</span> setup   <span class="cm"># fake .env files</span>
 <span class="tok">npm</span> test        <span class="cm"># every guard</span>
-<span class="tok">npm run</span> demo    <span class="cm"># all five demos</span></code></pre>
+<span class="tok">npm run</span> demo    <span class="cm"># all six demos</span></code></pre>
           <ul class="list tight compact">
             <li><strong>Slides marked &ldquo;Live demo&rdquo;</strong> replay the real output of these commands.</li>
             <li><strong>Open the folder in Claude Code</strong> and the same hooks fire on real tool calls.</li>
@@ -818,7 +818,30 @@ password_wo_version = 1  <span class="cm"># bump to rotate</span></code></pre>
         </ul></div>
       </div>
       <div class="callout danger"><span class="label">base64 is not protection</span><p>One <code class="inline">kubectl get secret -o yaml</code> puts the live key in the model's context. A person types the value; the agent does the rest.</p></div>
-      <p class="fine">The real control is RBAC: give the agent a kubeconfig that cannot read Secrets, exec into Pods or create them. A hook is the second layer. The demo repo's env-guard covers env files, not these commands yet.</p>
+      <p class="fine">The real control is RBAC: give the agent a kubeconfig that cannot read Secrets, exec into Pods or create them. A hook is the second layer: the next slide runs it. It does not check which cluster a command targets, so keep prod credentials away from the agent.</p>
+    </div>
+  </section>
+
+  <section class="slide demo" data-where="03 · Demo · DevOps commands">
+    <div class="inner">
+      <span class="eyebrow"><span class="ln"></span> 03 · Env protection · Live demo</span>
+      <h2>Debug the cluster, never see a key</h2>
+      <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>npm run demo:infra</span><button class="term-replay" type="button" aria-label="Replay demo">↻ replay</button></div><div class="term-body">
+<div class="tl t-title"># env-guard: names and status are fine, values are not</div>
+<div class="tl t-cmd"><span class="pr">❯</span> <span class="tx">agent → Bash: kubectl get secret shop-api -n shop</span></div>
+<div class="tl t-allow"><b>✓ ALLOW</b> </div>
+<div class="tl t-cmd"><span class="pr">❯</span> <span class="tx">agent → Bash: kubectl get secret shop-api -n shop -o yaml</span></div>
+<div class="tl t-deny"><b>✗ DENY</b> prints live Secret values (base64 is not encryption).</div>
+<div class="tl t-cmd"><span class="pr">❯</span> <span class="tx">agent → Bash: kubectl exec deploy/shop -- env</span></div>
+<div class="tl t-deny"><b>✗ DENY</b> inside the container, env prints every secret in the environment.</div>
+<div class="tl t-cmd"><span class="pr">❯</span> <span class="tx">agent → Bash: terraform output</span></div>
+<div class="tl t-allow"><b>✓ ALLOW</b> </div>
+<div class="tl t-cmd"><span class="pr">❯</span> <span class="tx">agent → Bash: terraform output -raw db_password</span></div>
+<div class="tl t-deny"><b>✗ DENY</b> prints output values, sensitive ones included.</div>
+<div class="tl t-cmd"><span class="pr">❯</span> <span class="tx">agent → Bash: helm get values shop</span></div>
+<div class="tl t-deny"><b>✗ DENY</b> prints release values, secrets included.</div>
+</div></div>
+      <div class="takeaway"><b>Same tool, two answers</b> The guard reads flags, not just names, so debugging still works.</div>
     </div>
   </section>
 
